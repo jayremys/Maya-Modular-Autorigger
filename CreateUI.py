@@ -233,37 +233,57 @@ class Modular_AutoRigger(object):
         self.controlRadius = radius
 
     def setJointRadius(self, *args):
-            
-            # Query the float field button in __init__ for what radius to set
-            radius = cmds.floatFieldGrp(
-                            self.newJointRadius,
-                            query = True,
-                            value1 = True
-                        )
-            
-            # Make sure radius is not 0 and is positive
-            if radius <= 0:
-                cmds.warning("Radius must be greater than zero.")
-                return []
+        
+        # Query the float field button in __init__ for what radius to set
+        radius = cmds.floatFieldGrp(
+                        self.newJointRadius,
+                        query = True,
+                        value1 = True
+                    )
+        
+        # Make sure radius is not 0 and is positive
+        if radius <= 0:
+            cmds.warning("Radius must be greater than zero.")
+            return []
 
-            # Sets joint radius
-            self.jointRadius = radius
+        # Sets joint radius
+        self.jointRadius = radius
 
 
     def createJointData(self, joint_names, *args):
-            '''
-                create position lists & tuples for where joints are going to be located.
-                returns 2d array of lists, [0] is names [1] is positions
-                requires a list of names with either 1 or 2 elements
-                usually element 1 will be "spine" or similar
-                and element 2 is optional; it could also be "chest" or whatever name u want
-    
-                for this version, only have a single string be inputted optionally
-                creates joint data automatically if certain strings are inputted:
-    
-                "spine_chain"
-                "arms_chain"
-            '''
+        '''
+            create position lists & tuples for where joints are going to be located.
+            returns 2d array of lists, [0] is names [1] is positions
+            requires a list of names with either 1 or 2 elements
+            usually element 1 will be "spine" or similar
+            and element 2 is optional; it could also be "chest" or whatever name u want
+
+            for this version, only have a single string be inputted optionally
+            creates joint data automatically if certain strings are inputted:
+
+            "spine_chain"
+            "arms_chain"
+        '''
+
+        # Default 5-joint chain
+
+    def createJointLocators(self, *args):
+        '''
+            Calling this function generates movable locators that 
+            spawn joints at their locations in a different function
+                (see createJointChain())
+            Stores locators into self.selection for CJC()
+            Can move locators around after generating            
+        '''
+
+        
+
+    def updateJointLocators(self, *args):
+        '''
+            
+        '''
+
+
     
     def createJointChain(self,names=["spine"], *args):
         """
@@ -419,7 +439,7 @@ class Modular_AutoRigger(object):
     
         cmds.select(created_ctrls, r = True)
         return created_ctrls
-
+s
 
 
     
