@@ -323,7 +323,7 @@ class Modular_AutoRigger(object):
             'wrist_Left',
         ]
     
-    def createJointChain(self, *args):
+    def createJointChain(self, names=['spine'] *args):
         """
             positions (list of tuples)
             names (list of strings)
