@@ -4,7 +4,7 @@ import maya.cmds as cmds
 
 '''  
     Script:     CreateUI
-    Version:    v02a
+    Version:    v01a
     Author:     Jeremy Baranda
     Website:    baranda3d.com
 
@@ -98,6 +98,14 @@ class Modular_AutoRigger(object):
                                     changeCommand = self.setControlRadius
                                             
                                 )
+        
+        #                           #
+        # INITIALIZE JOINTS SECTION #
+        #                           #
+
+        self.jointLocatorData = {}
+        
+
         """
         self.createJointChain = cmds.textFieldButtonGrp(
                                     label='Joint Orientation (xyz, xzy, etc)',
@@ -233,28 +241,29 @@ class Modular_AutoRigger(object):
         self.controlRadius = radius
 
     def setJointRadius(self, *args):
-        
-        # Query the float field button in __init__ for what radius to set
-        radius = cmds.floatFieldGrp(
-                        self.newJointRadius,
-                        query = True,
-                        value1 = True
-                    )
-        
-        # Make sure radius is not 0 and is positive
-        if radius <= 0:
-            cmds.warning("Radius must be greater than zero.")
-            return []
+            
+            # Query the float field button in __init__ for what radius to set
+            radius = cmds.floatFieldGrp(
+                            self.newJointRadius,
+                            query = True,
+                            value1 = True
+                        )
+            
+            # Make sure radius is not 0 and is positive
+            if radius <= 0:
+                cmds.warning("Radius must be greater than zero.")
+                return []
 
-        # Sets joint radius
-        self.jointRadius = radius
+            # Sets joint radius
+            self.jointRadius = radius
 
 
-    def createJointData(self, joint_names, *args):
+    def createJointData(self, *args):
         '''
             create position lists & tuples for where joints are going to be located.
-            returns 2d array of lists, [0] is names [1] is positions
-            requires a list of names with either 1 or 2 elements
+            adds created joint data to self.joint
+            returns nothing
+            can enter a list of names with either 1 or 2 elements
             usually element 1 will be "spine" or similar
             and element 2 is optional; it could also be "chest" or whatever name u want
 
@@ -264,28 +273,57 @@ class Modular_AutoRigger(object):
             "spine_chain"
             "arms_chain"
         '''
-
-        # Default 5-joint chain
-
-    def createJointLocators(self, *args):
-        '''
-            Calling this function generates movable locators that 
-            spawn joints at their locations in a different function
-                (see createJointChain())
-            Stores locators into self.selection for CJC()
-            Can move locators around after generating            
-        '''
-
         
+        #
+        # Default positions and names of spine
+        #
 
-    def updateJointLocators(self, *args):
-        '''
-            
-        '''
+        # 5 Chain
+        self.jointLocatorData['spine_positions'] = [
+            (0, 100, 0),  # spine base (hip height)
+            (0, 110, -1),  # spine_01
+            (0, 120, -1.5),  # spine_02
+            (0, 130, -1),  # spine_03
+            (0, 140, 0),  # chest
+        ]
+        
+        self.jointLocatorData['spine_names'] = [
+            'spine_01_base',
+            'spine_02',
+            'spine_03',
+            'spine_04',
+            'chest',
+        ]
+        # self.jointLocatorData['']
 
+        # Default positions and names of neck
+        self.jointLocatorData['neck_positions'] = [
+            (0, 140, 0),
+            (0, 148, 1),
+            (0, 156, 0),
+            (0, 160, 0)
+        ]
+        self.jointLocatorData['neck_names'] = [
+            'neck_01_base', 
+            'neck_02',
+            'head_01',
+            'head_02'
+        ]
 
+        # Default positions and names of left arm
+        # T-Pose
+        self.jointLocatorData['arm_positions'] = [
+            (15, 135, 0),  # shoulder
+            (40, 135, -5),  # elbow
+            (65, 135, 0),  # wrist
+        ]
+        self.jointLocatorData['arm_names'] = [
+            'shoulder_Left',
+            'elbow_Left',
+            'wrist_Left',
+        ]
     
-    def createJointChain(self,names=["spine"], *args):
+    def createJointChain(self, *args):
         """
             positions (list of tuples)
             names (list of strings)
@@ -439,13 +477,13 @@ class Modular_AutoRigger(object):
     
         cmds.select(created_ctrls, r = True)
         return created_ctrls
-s
+
 
 
     
 
 
-
+    
 
 
 
