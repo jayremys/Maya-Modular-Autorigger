@@ -1,0 +1,436 @@
+from builtins import print
+
+import maya.cmds as cmds
+
+'''  
+    Script:     CreateUI
+    Version:    v01a
+    Author:     Jeremy Baranda
+    Website:    baranda3d.com
+
+    Descr:      creates UI base from a class call
+                each button either modifies a variable or
+                calls a modular rigging function
+
+'''
+
+class Modular_AutoRigger(object):
+        
+    # Initialize self
+    def __init__(self):
+        # Window needs a name   
+        self.window = "Modular_AutoRigger"
+        self.title = "Modular Autorigging Toolkit"
+        self.size = (400, 400)
+            
+        # On initialization, checks if the window exists already
+        if cmds.window(self.window, exists = True):
+            # If old window exists already, delete the old one
+            cmds.deleteUI(self.window, window=True)
+            
+        # Create the new window
+        self.window = cmds.window(
+                            self.window,
+                            title=self.title,
+                            widthHeight=self.size
+                        )
+
+        cmds.columnLayout(adjustableColumn = True)
+
+        # Create Title
+        cmds.text(self.title)
+        cmds.separator(height = 20)
+
+        cmds.text(
+            'Hit "Enter" after editing values to apply changes',
+            font = 'plainLabelFont',
+            height = 20
+        )
+        
+        # Initialize auto-rig variables
+        self.rotationOrder = 'Inherit'
+        self.SDKGroupAmount = 0
+        self.selection = []
+        self.temp_selectedJoints = []
+        self.controlRadius = 1.0
+
+        self.objects = []
+        self.attributes = []
+        self.created_joints = []
+        self.jointRadius = 1.0
+
+        #
+        # Set auto-rig variables as editable values in window UI
+        #
+
+        self.newJointRadius = cmds.floatFieldGrp(
+                                label = 'Joint Radius',
+                                value1 = 1.0,
+                                columnAlign = [2,'center'],
+                                columnWidth = (2, 50),
+                                adjustableColumn = True,
+                                changeCommand = self.setJointRadius  
+                            )
+
+        self.newRotationOrder = cmds.textFieldGrp(
+                                    label='Rotation Order (XYZ, ZXY, etc)',
+                                    text = 'Inherit',
+                                    columnAlign = [2,'center'],
+                                    columnWidth = (2, 50),
+                                    adjustableColumn = True,
+                                    changeCommand = self.changeRotationOrder,
+                                )
+
+        self.newSDKGroupAmount = cmds.intFieldGrp(
+                                    label= 'Set Driven Key Groups',
+                                    columnAlign = [2,'center'],
+                                    columnWidth = (2, 50),
+                                    adjustableColumn = True,
+                                    changeCommand = self.setSDKGroups
+                                )
+
+        self.newControlRadius = cmds.floatFieldGrp(
+                                    label = 'Control Curve Radius',
+                                    value1 = 1.0,
+                                    columnAlign = [2,'center'],
+                                    columnWidth = (2, 50),
+                                    adjustableColumn = True,
+                                    changeCommand = self.setControlRadius
+                                            
+                                )
+        """
+        self.createJointChain = cmds.textFieldButtonGrp(
+                                    label='Joint Orientation (xyz, xzy, etc)',
+                                    text = '',
+                                    columnAlign = [1,'left'],
+                                    changeCommand = self.testRotationOrder,
+                                    buttonLabel = 'Create FK Controls',
+                                    buttonCommand= self.defaultButtonPush
+                                )
+        """
+        self.FKControls = cmds.button(
+                            label = 'Create FK Controls',
+                            command = self.createFKControls
+                        )   
+        self.deleteCreated = cmds.button(
+                                label = 'Delete FK Controls',
+                                command = self.deleteControls
+                            )
+        
+
+
+        
+        # Show our new window
+        cmds.showWindow()
+
+    def defaultButtonPush(self, *args):
+        print ('Button 1 was pushed.')
+
+    def deleteControls(self,*args):
+        cmds.delete(self.selection)
+        cmds.select(self.temp_selectedJoints)
+        self.temp_selectedJoints = []
+
+    def setSDKGroups(self, *args):
+        newSDKamt = cmds.intFieldGrp(
+                        self.newSDKGroupAmount,
+                        query = True,
+                        value1 = True
+                    )
+        print(f"SDK Grp Amt: '{newSDKamt}'")
+        self.SDKGroupAmount = newSDKamt
+
+    def changeRotationOrder(self, *args):
+        '''
+            Apply rotation order to control curve and all created groups.
+    
+            item_id is:
+                1 = Inherit
+                2 = XYZ
+                3 = YZX
+                4 = ZXY
+                5 = XZY
+                6 = YXZ
+                7 = ZYX
+        '''
+        
+        rotation_orders = [
+            "xyz",
+            "yzx",
+            "zxy",
+            "xzy",
+            "yxz",
+            "zyx"
+        ]
+
+        self.rotationOrder =  (
+                            cmds.textFieldGrp(
+                                self.newRotationOrder,
+                                query = True,
+                                text = True
+                            )
+                        ).lower()
+        print('New Rotation Order: ' + self.rotationOrder)
+
+        # Warning data to see if rotation order is valid
+        warning = True
+
+        # Loop through list of possible rotation orders 
+        for rotOrder in rotation_orders:
+            # Breaks if rot order value is reset to inherit
+            if self.rotationOrder == 'inherit':
+                warning = False
+                break
+            
+            # Check if new rotation order exists in order list
+            elif self.rotationOrder == rotOrder and self.rotationOrder != 'inherit':
+                warning = False
+                break
+
+        # Sends warning and sets rotation order to default value
+        if warning:
+            cmds.warning('New rotation order not valid. Rotation orders will be set to inherit.')
+            self.rotationOrder = 'inherit'
+
+    def connectAttribute(self, *args):
+        '''
+            intended for use when connecting lots of attributes.
+            instead of calling connectAttr() function, call this function
+            first need to create a list of all the objects and connections
+            that need to be connected.
+            optionally recursively to save code space
+
+            useful for creating the FKIK switch, handposer, or any
+            function that requires lots of attribute connections
+        '''
+
+        objects = self.objects
+        attributes = self.attributes
+
+        if len(objects) != len(attributes):
+            cmds.warning("Your lists of objects and their attributes are not the same length ")
+            return []
+        
+        for x in range(len(objects)-1):
+            y = x + 1
+            cmds.connectAttr(
+                    f'{objects[x]}.f{attributes[x]}',
+                    f'{objects[y]}.f{attributes[y]}',
+            )
+
+        self.objects = []
+        self.attributes = []
+
+    def setControlRadius(self, *args):
+        radius = cmds.floatFieldGrp(
+                        self.newControlRadius,
+                        query = True,
+                        value1 = True
+                    )
+        if radius <= 0:
+            cmds.warning("Radius must be greater than zero.")
+            return []
+        self.controlRadius = radius
+
+    def setJointRadius(self, *args):
+            
+            # Query the float field button in __init__ for what radius to set
+            radius = cmds.floatFieldGrp(
+                            self.newJointRadius,
+                            query = True,
+                            value1 = True
+                        )
+            
+            # Make sure radius is not 0 and is positive
+            if radius <= 0:
+                cmds.warning("Radius must be greater than zero.")
+                return []
+
+            # Sets joint radius
+            self.jointRadius = radius
+
+
+    def createJointData(self, joint_names, *args):
+            '''
+                create position lists & tuples for where joints are going to be located.
+                returns 2d array of lists, [0] is names [1] is positions
+                requires a list of names with either 1 or 2 elements
+                usually element 1 will be "spine" or similar
+                and element 2 is optional; it could also be "chest" or whatever name u want
+    
+                for this version, only have a single string be inputted optionally
+                creates joint data automatically if certain strings are inputted:
+    
+                "spine_chain"
+                "arms_chain"
+            '''
+    
+    def createJointChain(self,names=["spine"], *args):
+        """
+            positions (list of tuples)
+            names (list of strings)
+            number of joints to create (def: create in-between joints)
+            by default, it'll create spine + arms
+        """
+
+
+        cmds.select(clear=True)
+
+        # Create joint chains for each name in names
+        for name_index in range(len(names)):
+            joint_data = self.createJointChain(names[name_index])
+            joints = []
+            cmds.select(clear=True)
+
+            for joint_index in range(len(joint_data)):
+
+                pos = joint_data[joint_index][0]
+                name = joint_data[joint_index][1]
+                radius = self.jointRadius
+
+                temp_joint = cmds.joint(
+                                position=pos,
+                                name=name,
+                                radius=radius
+                            )
+                joints.append(temp_joint)
+
+            cmds.joint(
+                joints[0],
+                edit = True,
+                orientJoint=self.jointOrient
+            )
+
+            
+
+    def createFKControls(self, *args):
+
+        self.selection = cmds.ls(sl=True)
+        
+        selected = self.selection
+
+        self.temp_selectedJoints = selected
+        
+        if len(selected) == 0:
+            cmds.warning("Select at least one joint.")
+            return []
+
+        last_ctrl = None
+        created_ctrls = []
+
+        self.selection = []
+        
+        # group each joint into a offset group
+        for x in range(len(selected)):
+
+            obj = selected[x]
+
+            # sends object and creates empty group with matching pivot
+            offset_name = (obj+'_offset_GRP')
+            if x == 0:
+                self.selection = [offset_name]
+
+
+            offset_grp = cmds.group(obj, empty=True, name=offset_name)
+            
+            # matches grp transforms to obj
+            cmds.matchTransform(offset_name,obj)
+            
+            #prep groups
+            created_grps = [offset_grp]
+            parent_grp = offset_grp
+
+            # set local function variables to self variables
+            sdk_amt = self.SDKGroupAmount
+            
+            # create SDK groups based on input amt
+            if sdk_amt != 0:
+                for x in range(sdk_amt):
+                    
+                    name = obj+'_SDK0'+str(x+1)+'_GRP'
+                    
+                    sdk_grp = cmds.group(obj, empty=True, name=name)
+
+                    
+                    self.selection = self.selection + [sdk_grp]
+                    
+                    cmds.parent(sdk_grp, parent_grp)
+                    
+                    cmds.setAttr(sdk_grp + '.translate', 0, 0, 0)
+                    cmds.setAttr(sdk_grp + '.rotate', 0, 0, 0)
+                    cmds.setAttr(sdk_grp + '.scale', 1, 1, 1)
+        
+                    parent_grp = sdk_grp
+                    created_grps.append(sdk_grp)
+                
+            cmds.matchTransform(
+                offset_grp,
+                obj,
+                position=True,
+                rotation=True
+            )
+                
+            # Create the control.
+            circle_result = cmds.circle(
+                center=(0, 0, 0),
+                normal=(1, 0, 0),
+                radius=self.controlRadius,
+                degree=3,
+                sections=8,
+                constructionHistory=False,
+                name=obj + "_CTRL"
+            )
+            
+            ctrl_curve = circle_result[0]
+            
+            # Parent the control to SDK01 or under the offset group
+            # Only if the requested group count is zero
+            cmds.parent(ctrl_curve, parent_grp)
+            
+            # Set all transforms to 0 manually
+            cmds.setAttr(ctrl_curve + '.translate', 0, 0, 0)
+            cmds.setAttr(ctrl_curve+ '.rotate', 0, 0, 0)
+            cmds.setAttr(ctrl_curve + '.scale', 1, 1, 1)
+            
+            # Get name of the control curve's shape
+            shape = cmds.listRelatives(ctrl_curve, shapes = True)[0]
+
+            # Set shape color override
+            cmds.setAttr(f"{shape}.overrideEnabled", 1)
+            cmds.setAttr(f"{shape}.overrideColor", 18)
+            """
+                Blue : 18
+                Red : 13
+                Yellow : 16
+                Green : 14
+            """
+
+            #Generates chain hierarchy
+            if last_ctrl:
+                cmds.parent(offset_grp, last_ctrl)
+
+            
+            last_ctrl = ctrl_curve
+            created_ctrls.append(ctrl_curve)
+            
+    
+            cmds.orientConstraint(ctrl_curve, obj, mo = True)
+            cmds.pointConstraint(obj, offset_grp, mo = True)
+    
+        cmds.select(created_ctrls, r = True)
+        return created_ctrls
+
+
+
+    
+
+
+    
+
+
+
+
+
+myWindow = Modular_AutoRigger()
+
+
