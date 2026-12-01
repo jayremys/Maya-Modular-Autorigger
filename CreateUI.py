@@ -4,7 +4,7 @@ import maya.cmds as cmds
 
 '''  
     Script:     CreateUI
-    Version:    v01a
+    Version:    v02a
     Author:     Jeremy Baranda
     Website:    baranda3d.com
 
