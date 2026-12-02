@@ -332,26 +332,35 @@ class Modular_AutoRigger(object):
         index = 0
         
         # Iterate through locator data create locators for each set of two (position and name)
-        for locatorData in range(len(self.jointLocatorData.keys()/2)):
-            
-            
-            
-            locatorName = self.jointLocatorData[key]
+        for key, positions in self.jointLocatorData.items():
+            # Only iterate this loop if the current key is a position
+            if not key.endswith('_positions'):
+                continue
 
-            locatorPosition = self.jointLocator
+            # Get key for list of locator names for current loop
+            names_key = key.replace('_positions','_names')
+            names = self.jointLocatorData.get(names_key)
 
-            if isName
+            # Creates warning and continues to loop if no names exist
+            if names == None:
+                cmds.warning("Missing matching name data:"f"{names_key}")
+                continue
+
+            # Checks if dictionary has valid (matching) position and name data
+            if len(positions) != len(names):
+                cmds.warning("Number of positions does not match number of names")
+                continue
+
+            # Creates locator for each name and position
+            for name, position in zip(names, positions):
+                locator = cmds.spaceLocator(name=name)[0]
+                cmds.xform(locator, worldSpace=True, translation=position)
             
-            locatorPosition = self.jointLocator
-            
-            # Find underscore to get name data
-            for 
-
-
+                
 
 
     
-    def createJointChain(self, names=['spine'] *args):
+    def createJointChain(self, names=['spine'], *args):
         """
             positions (list of tuples)
             names (list of strings)
