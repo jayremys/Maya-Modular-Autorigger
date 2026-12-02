@@ -414,7 +414,7 @@ class Modular_AutoRigger(object):
             # Creates locator for each name and position
             for name, position in zip(names, positions):
                 # Creates locator
-                locator = cmds.spaceLocator(name=name)[0]
+                locator = cmds.spaceLocator(name=f'{name}')[0]
                 # Moves locator to data position
                 cmds.xform(locator, worldSpace=True, translation=position)
                 # Parents new locator to joint locator group
@@ -519,17 +519,16 @@ class Modular_AutoRigger(object):
 
                 module_joints.append(joint)
 
-            prefix = self.getFirstOrLastString(module_joints[0])
-
-            createdJointDict[prefix] = module_joints
-
             # Establish hierarchy
             for i in range(1, len(module_joints)):
-    
-                cmds.parent(
+
+                parent_result = cmds.parent(
                     module_joints[i],
                     module_joints[i-1]
                 )
+
+                # Update the child's path after parenting
+                module_joints[i] = parent_result[0]
     
             # Orient the joint chain
             cmds.joint(
@@ -541,11 +540,8 @@ class Modular_AutoRigger(object):
                 children=True
             )
 
-            # Get's prefix to determine which dictionary to add joints to
-            firstString = self.getFirstOrLastString((module_joints[0]))
-            # If prefix is a joint group name, add the created joints
-            if firstString in createdJointDict.keys():
-                createdJointDict[firstString].append(module_joints)
+            # Store the completed joint chain under its module name
+            createdJointDict[module] = module_joints
 
             # Add to list of all craeted joints
             all_created_joints.extend(module_joints)
@@ -553,139 +549,173 @@ class Modular_AutoRigger(object):
         # Store results
         self.created_joints = all_created_joints
 
-        # parent first and last joints to different dictionary values
         spine_grp = createdJointDict.get('spine')
         neck_grp = createdJointDict.get('neck')
         arm_grp = createdJointDict.get('arm')
 
-        #parent spine to neck and arm
-        cmds.parent(spine_grp[0], neck_grp[-1])
-        cmds.parent(spine_grp[0], arm_grp[-1])
+        if spine_grp and neck_grp:
+            cmds.parent(neck_grp[0], spine_grp[-1])
+
+        if spine_grp and arm_grp:
+            cmds.parent(arm_grp[0], spine_grp[-1])
     
         # Select newly created joints
         if all_created_joints:
             cmds.select(all_created_joints, replace=True)
 
+        
     def createFKControls(self, *args):
 
-        self.selection = cmds.ls(sl=True)
-        
-        selected = self.selection
+        # Get selected joints
+        selected = cmds.ls(selection=True, type='joint', long=True)
 
-        self.temp_selectedJoints = selected
-        
-        if len(selected) == 0:
+        if not selected:
             cmds.warning("Select at least one joint.")
             return []
 
-        last_ctrl = None
+        # Make sure selected joints are in root-to-tip order
+        for i in range(1, len(selected)):
+            parent = cmds.listRelatives(
+                selected[i],
+                parent=True,
+                type='joint',
+                fullPath=True
+            )
+
+            if not parent or parent[0] != selected[i-1]:
+                cmds.warning(
+                    "Select a connected joint chain in root-to-tip order."
+                )
+                return []
+
+        self.temp_selectedJoints = selected
+
         created_ctrls = []
+        created_offset_groups = []
 
-        self.selection = []
-        
-        # group each joint into a offset group
-        for x in range(len(selected)):
+        last_ctrl = None
 
-            obj = selected[x]
+        # Rotation order lookup
+        rotation_orders = {
+            'xyz': 0,
+            'yzx': 1,
+            'zxy': 2,
+            'xzy': 3,
+            'yxz': 4,
+            'zyx': 5
+        }
 
-            # sends object and creates empty group with matching pivot
-            offset_name = (obj+'_offset_GRP')
-            if x == 0:
-                self.selection = [offset_name]
+        # Create controls for each joint
+        for obj in selected:
 
+            # Create empty offset group
+            offset_grp = cmds.group(
+                empty=True,
+                name=obj.split('|')[-1] + '_offset_GRP'
+            )
 
-            offset_grp = cmds.group(obj, empty=True, name=offset_name)
-            
-            # matches grp transforms to obj
-            cmds.matchTransform(offset_name,obj)
-            
-            #prep groups
-            created_grps = [offset_grp]
-            parent_grp = offset_grp
-
-            # set local function variables to self variables
-            sdk_amt = self.SDKGroupAmount
-            
-            # create SDK groups based on input amt
-            if sdk_amt != 0:
-                for x in range(sdk_amt):
-                    
-                    name = obj+'_SDK0'+str(x+1)+'_GRP'
-                    
-                    sdk_grp = cmds.group(obj, empty=True, name=name)
-
-                    
-                    self.selection = self.selection + [sdk_grp]
-                    
-                    cmds.parent(sdk_grp, parent_grp)
-                    
-                    cmds.setAttr(sdk_grp + '.translate', 0, 0, 0)
-                    cmds.setAttr(sdk_grp + '.rotate', 0, 0, 0)
-                    cmds.setAttr(sdk_grp + '.scale', 1, 1, 1)
-        
-                    parent_grp = sdk_grp
-                    created_grps.append(sdk_grp)
-                
+            # Match offset group to joint world position and rotation
             cmds.matchTransform(
                 offset_grp,
                 obj,
                 position=True,
                 rotation=True
             )
-                
-            # Create the control.
-            circle_result = cmds.circle(
+
+            # Parent offset group under previous control
+            if last_ctrl:
+                cmds.parent(offset_grp, last_ctrl)
+
+            parent_grp = offset_grp
+
+            # Create SDK groups
+            for i in range(self.SDKGroupAmount):
+
+                sdk_grp = cmds.group(
+                    empty=True,
+                    name=obj.split('|')[-1] + f'_SDK{i+1:02d}_GRP'
+                )
+
+                cmds.parent(sdk_grp, parent_grp)
+
+                # Reset local transforms
+                cmds.setAttr(sdk_grp + '.translate', 0, 0, 0)
+                cmds.setAttr(sdk_grp + '.rotate', 0, 0, 0)
+                cmds.setAttr(sdk_grp + '.scale', 1, 1, 1)
+
+                parent_grp = sdk_grp
+
+            # Create control curve
+            ctrl_curve = cmds.circle(
                 center=(0, 0, 0),
                 normal=(1, 0, 0),
                 radius=self.controlRadius,
                 degree=3,
                 sections=8,
                 constructionHistory=False,
-                name=obj + "_CTRL"
-            )
-            
-            ctrl_curve = circle_result[0]
-            
-            # Parent the control to SDK01 or under the offset group
-            # Only if the requested group count is zero
+                name=obj.split('|')[-1] + '_CTRL'
+            )[0]
+
+            # Parent control under the final group
             cmds.parent(ctrl_curve, parent_grp)
-            
-            # Set all transforms to 0 manually
+
+            # Zero local control transforms
             cmds.setAttr(ctrl_curve + '.translate', 0, 0, 0)
-            cmds.setAttr(ctrl_curve+ '.rotate', 0, 0, 0)
+            cmds.setAttr(ctrl_curve + '.rotate', 0, 0, 0)
             cmds.setAttr(ctrl_curve + '.scale', 1, 1, 1)
-            
-            # Get name of the control curve's shape
-            shape = cmds.listRelatives(ctrl_curve, shapes = True)[0]
 
-            # Set shape color override
-            cmds.setAttr(f"{shape}.overrideEnabled", 1)
-            cmds.setAttr(f"{shape}.overrideColor", 18)
-            """
-                Blue : 18
-                Red : 13
-                Yellow : 16
-                Green : 14
-            """
+            # Apply rotation order
+            if self.rotationOrder == 'inherit':
+                order = cmds.getAttr(obj + '.rotateOrder')
+            else:
+                order = rotation_orders.get(self.rotationOrder, 0)
 
-            #Generates chain hierarchy
-            if last_ctrl:
-                cmds.parent(offset_grp, last_ctrl)
+            cmds.setAttr(ctrl_curve + '.rotateOrder', order)
 
-            
-            last_ctrl = ctrl_curve
+            # Set control color
+            shape = cmds.listRelatives(
+                ctrl_curve,
+                shapes=True
+            )[0]
+
+            cmds.setAttr(shape + '.overrideEnabled', 1)
+            cmds.setAttr(shape + '.overrideColor', 18)
+
+            # Connect control rotation to joint rotation
+            cmds.orientConstraint(
+                ctrl_curve,
+                obj,
+                maintainOffset=False
+            )
+
+            # Track created objects
             created_ctrls.append(ctrl_curve)
-            
-    
-            cmds.orientConstraint(ctrl_curve, obj, mo = True)
-            cmds.pointConstraint(obj, offset_grp, mo = True)
-    
-        cmds.select(created_ctrls, r = True)
+            created_offset_groups.append(offset_grp)
+
+            last_ctrl = ctrl_curve
+
+        # Store created controls and groups
+        self.selection = created_offset_groups
+
+        # Select controls
+        cmds.select(created_ctrls, replace=True)
+
         return created_ctrls
 
-    def deleteControls(self,*args):
+
+    def deleteControls(self, *args):
+
+        if not self.selection:
+            cmds.warning("No FK controls to delete.")
+            return
+
         cmds.delete(self.selection)
-        cmds.select(self.temp_selectedJoints)
+
+        self.selection = []
+
+        if self.temp_selectedJoints:
+            cmds.select(self.temp_selectedJoints, replace=True)
+
         self.temp_selectedJoints = []
 
 myWindow = Modular_AutoRigger()
