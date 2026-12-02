@@ -329,10 +329,20 @@ class Modular_AutoRigger(object):
         if not self.jointLocatorData:
             self.createJointData()
 
+        index = 0
+        
         # Iterate through locator data create locators for each set of two (position and name)
-        for i in range(len(self.jointLocatorData.keys())):
+        for locatorData in range(len(self.jointLocatorData.keys()/2)):
             
-            self.jointLocatorData[i]
+            
+            
+            locatorName = self.jointLocatorData[key]
+
+            locatorPosition = self.jointLocator
+
+            if isName
+            
+            locatorPosition = self.jointLocator
             
             # Find underscore to get name data
             for 
