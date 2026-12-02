@@ -4,7 +4,7 @@ import maya.cmds as cmds
 
 '''  
     Script:     CreateUI
-    Version:    v01a
+    Version:    v03d
     Author:     Jeremy Baranda
     Website:    baranda3d.com
 
@@ -52,7 +52,9 @@ class Modular_AutoRigger(object):
         self.temp_selectedJoints = []
         self.objects = []
         self.attributes = []
-        
+        self.selection = []
+        self.temp_selection = []
+
         #                           #
         # INITIALIZE JOINTS SECTION #
         #                           #
@@ -77,6 +79,14 @@ class Modular_AutoRigger(object):
                                         changeCommand = self.setJointRadius  
                                     )
 
+        self.jointRotOrder = 'xyz'
+
+        self.newJointRotOrder = cmds.optionMenu(
+                                        label = 'Joint Rotation Order',
+                                        changeCommand = self.changeJointRotOrder
+                                    )
+
+
         self.newJoints
 
         """
@@ -96,7 +106,6 @@ class Modular_AutoRigger(object):
 
         self.rotationOrder = 'Inherit'
         self.SDKGroupAmount = 0
-        self.selection = []
         self.controlRadius = 1.0
 
         self.newRotationOrder = cmds.textFieldGrp(
@@ -144,10 +153,7 @@ class Modular_AutoRigger(object):
     def defaultButtonPush(self, *args):
         print ('Button 1 was pushed.')
 
-    def deleteControls(self,*args):
-        cmds.delete(self.selection)
-        cmds.select(self.temp_selectedJoints)
-        self.temp_selectedJoints = []
+
 
     def setSDKGroups(self, *args):
         newSDKamt = cmds.intFieldGrp(
@@ -199,7 +205,7 @@ class Modular_AutoRigger(object):
         # Loop through list of possible rotation orders 
         for rotOrder in rotation_orders:
             # Breaks if rot order value is reset to inherit
-            if self.rotationOrder ==    'inherit':
+            if self.rotationOrder ==  'inherit':
                 warning = False
                 break
             
@@ -212,6 +218,24 @@ class Modular_AutoRigger(object):
         if warning:
             cmds.warning('New rotation order not valid. Rotation orders will be set to inherit.')
             self.rotationOrder = 'inherit'
+
+        # Gets currently selected object
+        child = self.selection
+        
+        # Gets parent of child object (last selected object) and matches rotation orders
+        if self.rotationOrder == 'inherit':
+            parent = self.temp_selection
+            jointRotOrder_index = cmds.getAttr(parent+'.rotateOrder')
+            self.rotationOrder = rotation_orders[jointRotOrder_index]
+
+        cmds.xform(
+            child,
+            rotateOrder = self.rotationOrder,
+            preserve = True
+        )
+
+        
+
 
     def connectAttribute(self, *args):
         '''
@@ -558,7 +582,10 @@ class Modular_AutoRigger(object):
         cmds.select(created_ctrls, r = True)
         return created_ctrls
 
-
+    def deleteControls(self,*args):
+        cmds.delete(self.selection)
+        cmds.select(self.temp_selectedJoints)
+        self.temp_selectedJoints = []
 
     
 
