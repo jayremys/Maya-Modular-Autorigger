@@ -104,10 +104,11 @@ class Modular_AutoRigger(object):
         #                           #
 
         self.jointLocatorData = {}
+        self.jointGroupsCreated = []
         
         self.jointLocators = cmds.button(
                                 label = 'Create Joint Locators',
-                                command = self.createJointData,
+                                command = self.createJointLocators,
                             )
 
         """
@@ -190,7 +191,7 @@ class Modular_AutoRigger(object):
         # Loop through list of possible rotation orders 
         for rotOrder in rotation_orders:
             # Breaks if rot order value is reset to inherit
-            if self.rotationOrder == 'inherit':
+            if self.rotationOrder ==     'inherit':
                 warning = False
                 break
             
@@ -294,9 +295,9 @@ class Modular_AutoRigger(object):
             'spine_02',
             'spine_03',
             'spine_04',
-            'chest',
+            'spine_05',
         ]
-        # self.jointLocatorData['']
+        self.jointGroupsCreated.append('spine')
 
         # Default positions and names of neck
         self.jointLocatorData['neck_positions'] = [
@@ -311,6 +312,7 @@ class Modular_AutoRigger(object):
             'head_01',
             'head_02'
         ]
+        self.jointGroupsCreated.append('neck')
 
         # Default positions and names of left arm
         # T-Pose
@@ -324,6 +326,8 @@ class Modular_AutoRigger(object):
             'elbow_Left',
             'wrist_Left',
         ]
+        self.jointGroupsCreated.append('arm')
+
 
     def createJointLocators(self, *args):
         '''
@@ -333,6 +337,7 @@ class Modular_AutoRigger(object):
         # Create joint data if it doesn't exist already
         if not self.jointLocatorData:
             self.createJointData()
+            print(self.jointLocatorData)
 
         index = 0
         
@@ -360,7 +365,31 @@ class Modular_AutoRigger(object):
             for name, position in zip(names, positions):
                 locator = cmds.spaceLocator(name=name)[0]
                 cmds.xform(locator, worldSpace=True, translation=position)
-                
+
+    def testLocatorJoints(self, *args):
+        names = self.jointLocatorData.keys()
+        positions = self.jointLocatorData.values()
+        jointGroups = self.jointGroupsCreated
+        joints = []
+        for name, position in zip(names,positions):
+            cmds.select(clear=True)
+
+            newJoint = cmds.joint(
+                            position = position,
+                            name = name,
+                            radius = self.jointRadius
+                        )
+
+            joints.append(newJoint)
+
+            # If no joint groups were created, move onto next.
+            if not jointGroups:
+                continue
+
+
+            
+
+
 
 
     
@@ -399,6 +428,8 @@ class Modular_AutoRigger(object):
                 edit = True,
                 orientJoint=self.jointOrient
             )
+        
+
 
             
 
