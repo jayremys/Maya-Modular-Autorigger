@@ -86,6 +86,21 @@ class Modular_AutoRigger(object):
                                         changeCommand = self.changeJointRotOrder
                                     )
 
+        self.jointOrient = 'z'
+
+        cmds.text(
+                    'Primary Axis is Always X. Choose Y or Z for secondary axis',
+                    font = 'plainLabelFont',
+                    height = 20
+                )
+
+        self.newJointOrient = cmds.optionMenu(
+                                        label = 'Secondary Axis',
+                                        changeCommand = self.changeJointOrient
+                                    )
+
+        cmds.menuItem(label = 'Z')
+        cmds.menuItem(label = 'Y')
 
         self.newJoints = cmds.button(
                             label = 'Create Joints',
@@ -199,7 +214,7 @@ class Modular_AutoRigger(object):
                                 query = True,
                                 text = True
                             )
-                        ).lower()
+                        ).strip().lower()
         print('New Rotation Order: ' + self.rotationOrder)
 
         # Warning data to see if rotation order is valid
@@ -427,6 +442,21 @@ class Modular_AutoRigger(object):
         length = len(splitString)
         return splitString[length-1]
 
+    def changeJointOrient(self, *args):
+        newJointOrient =  (
+                            cmds.optionMenu(
+                                self.newJointOrient,
+                                query = True,
+                                value = True
+                            )
+                        ).strip().lower()
+        if newJointOrient not in ['y', 'z']:
+            cmds.warning('New joint orientation not valid. Joint orientation will be set to z.')
+            newJointOrient = 'z'
+        self.jointOrient = newJointOrient
+        print('New Joint Orientation: ' + self.jointOrient)
+        
+
     def createJoints(self, *args):
         names = self.jointLocatorData.keys()
         positions = self.jointLocatorData.values()
@@ -450,24 +480,44 @@ class Modular_AutoRigger(object):
                 continue
 
             lastName = self.getFirstOrLastString(name, first = False)
+            firstName = self.getFirstOrLastString(name)
 
             # Continues joint chain if new joint is not a base joint
             if lastName != 'base':
                 cmds.parent(joints[0], joints[1])
 
+            # spine, arm, and neck have different joint orientations
 
+            oj = ''
+            sao = ''
 
-        cmds.joint(
-            joints[0],
-            edit = True,
-            orientJoint=self.jointOrient
-        )
-
-    
-    
-
-
+            if self.jointOrient == 'y':
+                oj = 'xyz'
+            elif self.jointOrient == 'z':
+                oj = 'xzy'
+            else:
+                cmds.warning('Joint orientation not valid and is not changed')
+                return []
             
+            if firstName == 'spine':
+                sao = 'xdown'
+            elif firstName == 'neck':
+                sao = 'xdown'
+            elif firstName == 'arm':
+                sao = 'yup'
+            else:
+                cmds.warning('Joint orientation not valid and is not changed')
+                return []
+
+            cmds.joint(
+                joints[0],
+                edit = True,
+                orientJoint=oj,
+                secondaryAxisOrient=sao
+            )
+        
+
+
 
     def createFKControls(self, *args):
 
@@ -590,15 +640,6 @@ class Modular_AutoRigger(object):
         cmds.delete(self.selection)
         cmds.select(self.temp_selectedJoints)
         self.temp_selectedJoints = []
-
-    
-
-
-    
-
-
-
-
 
 myWindow = Modular_AutoRigger()
 
