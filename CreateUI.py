@@ -366,6 +366,22 @@ class Modular_AutoRigger(object):
                 locator = cmds.spaceLocator(name=name)[0]
                 cmds.xform(locator, worldSpace=True, translation=position)
 
+    def getFirstOrLastString(self, str, first=True, *args):
+        '''
+            Receives a string and isolates first or last word
+            Cuts til nearest underscore _
+            Sends back the cutoff string
+        '''
+        splitString = str.split('_')
+
+        # By default, returns first string
+        if first:
+            return splitString[0]
+
+        # If specified, returns last string
+        length = len(splitString)
+        return splitString[length-1]
+
     def testLocatorJoints(self, *args):
         names = self.jointLocatorData.keys()
         positions = self.jointLocatorData.values()
@@ -374,9 +390,11 @@ class Modular_AutoRigger(object):
         for name, position in zip(names,positions):
             cmds.select(clear=True)
 
+            jointName = f'{name}_JTB'
+
             newJoint = cmds.joint(
                             position = position,
-                            name = name,
+                            name = jointName,
                             radius = self.jointRadius
                         )
 
@@ -385,6 +403,17 @@ class Modular_AutoRigger(object):
             # If no joint groups were created, move onto next.
             if not jointGroups:
                 continue
+
+            
+
+        cmds.joint(
+            joints[0],
+            edit = True,
+            orientJoint=self.jointOrient
+        )
+
+
+    
 
 
             
