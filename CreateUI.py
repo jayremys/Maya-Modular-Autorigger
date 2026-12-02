@@ -46,34 +46,61 @@ class Modular_AutoRigger(object):
             font = 'plainLabelFont',
             height = 20
         )
+        #
+        # Initialize general auto-rig variables
+        #
+        self.temp_selectedJoints = []
+        self.objects = []
+        self.attributes = []
         
-        # Initialize auto-rig variables
+        #                           #
+        # INITIALIZE JOINTS SECTION #
+        #                           #
+        
+        self.jointLocatorData = {}
+        self.jointGroupsCreated = []
+        self.created_joints = []
+        
+        self.jointLocators = cmds.button(
+                                label = 'Create Joint Locators',
+                                command = self.createJointLocators,
+                            )
+
+        self.jointRadius = 1.0
+        
+        self.newJointRadius = cmds.floatFieldGrp(
+                                        label = 'Joint Radius',
+                                        value1 = 1.0,
+                                        columnAlign = [2,'center'],
+                                        columnWidth = (2, 50),
+                                        adjustableColumn = True,
+                                        changeCommand = self.setJointRadius  
+                                    )
+
+        self.newJoints
+
+        """
+        self.createJointChain = cmds.textFieldButtonGrp(
+                                    label='Joint Orientation (xyz, xzy, etc)',
+                                    text = '',
+                                    columnAlign = [1,'left'],
+                                    changeCommand = self.testRotationOrder,
+                                    buttonLabel = 'Create FK Controls',
+                                    buttonCommand= self.defaultButtonPush
+                                )
+        """
+
+        #
+        # Create Controls Section
+        #
+
         self.rotationOrder = 'Inherit'
         self.SDKGroupAmount = 0
         self.selection = []
-        self.temp_selectedJoints = []
         self.controlRadius = 1.0
 
-        self.objects = []
-        self.attributes = []
-        self.created_joints = []
-        self.jointRadius = 1.0
-
-        #
-        # Set auto-rig variables as editable values in window UI
-        #
-
-        self.newJointRadius = cmds.floatFieldGrp(
-                                label = 'Joint Radius',
-                                value1 = 1.0,
-                                columnAlign = [2,'center'],
-                                columnWidth = (2, 50),
-                                adjustableColumn = True,
-                                changeCommand = self.setJointRadius  
-                            )
-
         self.newRotationOrder = cmds.textFieldGrp(
-                                    label='Rotation Order (XYZ, ZXY, etc)',
+                                    label='Controls Rotation Order (XYZ, ZXY, etc)',
                                     text = 'Inherit',
                                     columnAlign = [2,'center'],
                                     columnWidth = (2, 50),
@@ -99,28 +126,6 @@ class Modular_AutoRigger(object):
                                             
                                 )
         
-        #                           #
-        # INITIALIZE JOINTS SECTION #
-        #                           #
-
-        self.jointLocatorData = {}
-        self.jointGroupsCreated = []
-        
-        self.jointLocators = cmds.button(
-                                label = 'Create Joint Locators',
-                                command = self.createJointLocators,
-                            )
-
-        """
-        self.createJointChain = cmds.textFieldButtonGrp(
-                                    label='Joint Orientation (xyz, xzy, etc)',
-                                    text = '',
-                                    columnAlign = [1,'left'],
-                                    changeCommand = self.testRotationOrder,
-                                    buttonLabel = 'Create FK Controls',
-                                    buttonCommand= self.defaultButtonPush
-                                )
-        """
         self.FKControls = cmds.button(
                             label = 'Create FK Controls',
                             command = self.createFKControls
@@ -150,6 +155,9 @@ class Modular_AutoRigger(object):
                         query = True,
                         value1 = True
                     )
+        if newSDKamt < 0:
+            cmds.warning("SDK Group amount must be greater than or equal to zero.")
+            return []
         print(f"SDK Grp Amt: '{newSDKamt}'")
         self.SDKGroupAmount = newSDKamt
 
@@ -191,7 +199,7 @@ class Modular_AutoRigger(object):
         # Loop through list of possible rotation orders 
         for rotOrder in rotation_orders:
             # Breaks if rot order value is reset to inherit
-            if self.rotationOrder ==     'inherit':
+            if self.rotationOrder ==    'inherit':
                 warning = False
                 break
             
@@ -307,10 +315,10 @@ class Modular_AutoRigger(object):
             (0, 160, 0)
         ]
         self.jointLocatorData['neck_names'] = [
-            'neck_01_base', 
-            'neck_02',
-            'head_01',
-            'head_02'
+            'C_neck_01_base', 
+            'C_neck_02',
+            'C_head_01',
+            'C_head_02'
         ]
         self.jointGroupsCreated.append('neck')
 
@@ -322,9 +330,9 @@ class Modular_AutoRigger(object):
             (65, 135, 0),  # wrist
         ]
         self.jointLocatorData['arm_names'] = [
-            'shoulder_Left',
-            'elbow_Left',
-            'wrist_Left',
+            'arm_shoulder_Left',
+            'arm_elbow_Left',
+            'arm_wrist_Left',
         ]
         self.jointGroupsCreated.append('arm')
 
@@ -361,10 +369,19 @@ class Modular_AutoRigger(object):
                 cmds.warning("Number of positions does not match number of names")
                 continue
 
+            cmds.group(
+                empty=True,
+                name = 'joint_locators_GRP'
+            )
+            
             # Creates locator for each name and position
             for name, position in zip(names, positions):
+                # Creates locator
                 locator = cmds.spaceLocator(name=name)[0]
+                # Moves locator to data position
                 cmds.xform(locator, worldSpace=True, translation=position)
+                # Parents new locator to joint locator group
+                cmds.parent(locator,'joint_locators_GRP')
 
     def getFirstOrLastString(self, str, first=True, *args):
         '''
@@ -382,7 +399,7 @@ class Modular_AutoRigger(object):
         length = len(splitString)
         return splitString[length-1]
 
-    def testLocatorJoints(self, *args):
+    def createLocatorJoints(self, *args):
         names = self.jointLocatorData.keys()
         positions = self.jointLocatorData.values()
         jointGroups = self.jointGroupsCreated
@@ -404,7 +421,13 @@ class Modular_AutoRigger(object):
             if not jointGroups:
                 continue
 
-            
+            lastName = self.getFirstOrLastString(name, first = False)
+
+            # Continues joint chain if new joint is not a base joint
+            if lastName != 'base':
+                cmds.parent(joints[0], joints[1])
+
+
 
         cmds.joint(
             joints[0],
@@ -412,52 +435,8 @@ class Modular_AutoRigger(object):
             orientJoint=self.jointOrient
         )
 
-
     
-
-
-            
-
-
-
-
     
-    def createJointChain(self, names=['spine'], *args):
-        """
-            positions (list of tuples)
-            names (list of strings)
-            number of joints to create (def: create in-between joints)
-            by default, it'll create spine + arms
-        """
-
-
-        cmds.select(clear=True)
-
-        # Create joint chains for each name in names
-        for name_index in range(len(names)):
-            joint_data = self.createJointChain(names[name_index])
-            joints = []
-            cmds.select(clear=True)
-
-            for joint_index in range(len(joint_data)):
-
-                pos = joint_data[joint_index][0]
-                name = joint_data[joint_index][1]
-                radius = self.jointRadius
-
-                temp_joint = cmds.joint(
-                                position=pos,
-                                name=name,
-                                radius=radius
-                            )
-                joints.append(temp_joint)
-
-            cmds.joint(
-                joints[0],
-                edit = True,
-                orientJoint=self.jointOrient
-            )
-        
 
 
             
