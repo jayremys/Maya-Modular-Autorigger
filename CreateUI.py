@@ -105,6 +105,10 @@ class Modular_AutoRigger(object):
 
         self.jointLocatorData = {}
         
+        self.jointLocators = cmds.button(
+                                label = 'Create Joint Locators',
+                                command = self.createJointData,
+                            )
 
         """
         self.createJointChain = cmds.textFieldButtonGrp(
@@ -272,8 +276,6 @@ class Modular_AutoRigger(object):
                 name of joints
         '''
 
-
-        
         #
         # Default positions and names of spine
         #
@@ -324,7 +326,10 @@ class Modular_AutoRigger(object):
         ]
 
     def createJointLocators(self, *args):
-
+        '''
+            Calling this function creates locators
+            in the scene where each 
+        '''
         # Create joint data if it doesn't exist already
         if not self.jointLocatorData:
             self.createJointData()
@@ -355,7 +360,6 @@ class Modular_AutoRigger(object):
             for name, position in zip(names, positions):
                 locator = cmds.spaceLocator(name=name)[0]
                 cmds.xform(locator, worldSpace=True, translation=position)
-            
                 
 
 
