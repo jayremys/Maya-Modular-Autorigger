@@ -385,6 +385,11 @@ class Modular_AutoRigger(object):
             print(self.jointLocatorData)
 
         index = 0
+
+        cmds.group(
+            empty=True,
+            name = 'joint_locators_GRP'
+        )
         
         # Iterate through locator data create locators for each set of two (position and name)
         for key, positions in self.jointLocatorData.items():
@@ -406,10 +411,7 @@ class Modular_AutoRigger(object):
                 cmds.warning("Number of positions does not match number of names")
                 continue
 
-            cmds.group(
-                empty=True,
-                name = 'joint_locators_GRP'
-            )
+            
             
             # Creates locator for each name and position
             for name, position in zip(names, positions):
@@ -419,6 +421,9 @@ class Modular_AutoRigger(object):
                 cmds.xform(locator, worldSpace=True, translation=position)
                 # Parents new locator to joint locator group
                 cmds.parent(locator,'joint_locators_GRP')
+
+                cmds.setAttr(locator + '.overrideEnabled', 1)
+                cmds.setAttr(locator + '.overrideColor', 18)
 
     def getFirstOrLastString(self, str, first=True, *args):
         '''
@@ -473,7 +478,7 @@ class Modular_AutoRigger(object):
         # Start collecting joint data to parent later
         # Initialize dictionary
         jointGroups = self.jointGroupsCreated
-        createdJointDict = self.created_joints_dict
+        createdJointDict = {}
 
         # Add joint groups to joint dictionary
         for group in jointGroups:
@@ -553,16 +558,32 @@ class Modular_AutoRigger(object):
         neck_grp = createdJointDict.get('neck')
         arm_grp = createdJointDict.get('arm')
 
+        # Connect neck to spine
         if spine_grp and neck_grp:
-            cmds.parent(neck_grp[0], spine_grp[-1])
+            result = cmds.parent(neck_grp[0], spine_grp[-1])
+            neck_grp[0] = result[0]
 
+        # Connect arm to spine
         if spine_grp and arm_grp:
-            cmds.parent(arm_grp[0], spine_grp[-1])
+            result = cmds.parent(arm_grp[0], spine_grp[-1])
+            arm_grp[0] = result[0]
     
-        # Select newly created joints
-        if all_created_joints:
-            cmds.select(all_created_joints, replace=True)
+        # Get all joints belonging to the newly created skeleton
+        all_created_joints = [spine_grp[0]]
 
+        descendants = cmds.listRelatives(
+            spine_grp[0],
+            allDescendents=True,
+            type='joint',
+            fullPath=True
+        ) or []
+
+        all_created_joints.extend(descendants)
+
+        self.created_joints_dict = createdJointDict
+        
+        # Select newly created joints
+        cmds.select(*all_created_joints, replace=True)
         
     def createFKControls(self, *args):
 
