@@ -61,7 +61,7 @@ class Modular_AutoRigger(object):
         
         self.jointLocatorData = {}
         self.jointGroupsCreated = []
-        self.created_joints = []
+        self.created_joints_dict = {}
         
         self.jointLocators = cmds.button(
                                 label = 'Create Joint Locators',
@@ -377,7 +377,7 @@ class Modular_AutoRigger(object):
     def createJointLocators(self, *args):
         '''
             Calling this function creates locators
-            in the scene where each 
+            in the scene where each joint will be
         '''
         # Create joint data if it doesn't exist already
         if not self.jointLocatorData:
@@ -470,9 +470,17 @@ class Modular_AutoRigger(object):
             cmds.warning("Invalid joint orientation.")
 
 
-        
+        # Start collecting joint data to parent later
+        # Initialize dictionary
         jointGroups = self.jointGroupsCreated
-        joints = []
+        createdJointDict = self.created_joints_dict
+
+        # Add joint groups to joint dictionary
+        for group in jointGroups:
+            createdJointDict[group] = []
+
+        # Initiate list of joints to add to joint groups
+        all_created_joints = []
         
         for key, positions in self.jointLocatorData.items():
     
@@ -496,7 +504,9 @@ class Modular_AutoRigger(object):
     
             # Create individual joint chain
             module_joints = []
-    
+            
+
+            # Create joints based on names and positions
             for name, position in zip(names, positions):
     
                 cmds.select(clear=True)
@@ -506,9 +516,13 @@ class Modular_AutoRigger(object):
                     position=position,
                     radius=self.jointRadius
                 )
-    
+
                 module_joints.append(joint)
-    
+
+            prefix = self.getFirstOrLastString(module_joints[0])
+
+            createdJointDict[prefix] = module_joints
+
             # Establish hierarchy
             for i in range(1, len(module_joints)):
     
@@ -527,20 +541,30 @@ class Modular_AutoRigger(object):
                 children=True
             )
 
-        for joint in joints:
-            prefix = self.getFirstOrLastString(joint)
-            self.selection = joint
-            temp_rotationOrder = f'{self.jointOrient}'
-            if prefix == 'neck':
-                temp_rotationOrder += ''
-                self.changeRotationOrder()
+            # Get's prefix to determine which dictionary to add joints to
+            firstString = self.getFirstOrLastString((module_joints[0]))
+            # If prefix is a joint group name, add the created joints
+            if firstString in createdJointDict.keys():
+                createdJointDict[firstString].append(module_joints)
 
-                
+            # Add to list of all craeted joints
+            all_created_joints.extend(module_joints)
 
+        # Store results
+        self.created_joints = all_created_joints
 
-        
+        # parent first and last joints to different dictionary values
+        spine_grp = createdJointDict.get('spine')
+        neck_grp = createdJointDict.get('neck')
+        arm_grp = createdJointDict.get('arm')
 
-
+        #parent spine to neck and arm
+        cmds.parent(spine_grp[0], neck_grp[-1])
+        cmds.parent(spine_grp[0], arm_grp[-1])
+    
+        # Select newly created joints
+        if all_created_joints:
+            cmds.select(all_created_joints, replace=True)
 
     def createFKControls(self, *args):
 
