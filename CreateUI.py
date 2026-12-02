@@ -87,7 +87,10 @@ class Modular_AutoRigger(object):
                                     )
 
 
-        self.newJoints
+        self.newJoints = cmds.button(
+                            label = 'Create Joints',
+                            command = self.createJoints
+                        )
 
         """
         self.createJointChain = cmds.textFieldButtonGrp(
@@ -227,15 +230,16 @@ class Modular_AutoRigger(object):
             parent = self.temp_selection
             jointRotOrder_index = cmds.getAttr(parent+'.rotateOrder')
             self.rotationOrder = rotation_orders[jointRotOrder_index]
+            print(f'Rotation order set to{self.rotationOrder}')
 
-        cmds.xform(
-            child,
-            rotateOrder = self.rotationOrder,
-            preserve = True
-        )
-
-        
-
+        # Double cbecks if object exists
+        if cmds.objExists(child):
+            # Sets rotation order of child object to new rotation order
+            cmds.xform(
+                child,
+                rotateOrder = self.rotationOrder,
+                preserve = True
+            )
 
     def connectAttribute(self, *args):
         '''
@@ -423,7 +427,7 @@ class Modular_AutoRigger(object):
         length = len(splitString)
         return splitString[length-1]
 
-    def createLocatorJoints(self, *args):
+    def createJoints(self, *args):
         names = self.jointLocatorData.keys()
         positions = self.jointLocatorData.values()
         jointGroups = self.jointGroupsCreated
