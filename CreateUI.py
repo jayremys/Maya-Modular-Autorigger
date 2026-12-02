@@ -261,18 +261,18 @@ class Modular_AutoRigger(object):
     def createJointData(self, *args):
         '''
             create position lists & tuples for where joints are going to be located.
-            adds created joint data to self.joint
+            adds created joint data to self.jointLocatorData
             returns nothing
-            can enter a list of names with either 1 or 2 elements
-            usually element 1 will be "spine" or similar
-            and element 2 is optional; it could also be "chest" or whatever name u want
 
-            for this version, only have a single string be inputted optionally
-            creates joint data automatically if certain strings are inputted:
-
-            "spine_chain"
-            "arms_chain"
+            future:
+            some sort of customization between:
+                number of joints option
+                    dynamically createsa chain (min 2 jts) that can have more added in between
+                        --> can add twist joints or joints to an existing chain
+                name of joints
         '''
+
+
         
         #
         # Default positions and names of spine
@@ -322,6 +322,24 @@ class Modular_AutoRigger(object):
             'elbow_Left',
             'wrist_Left',
         ]
+
+    def createJointLocators(self, *args):
+
+        # Create joint data if it doesn't exist already
+        if not self.jointLocatorData:
+            self.createJointData()
+
+        # Iterate through locator data create locators for each set of two (position and name)
+        for i in range(len(self.jointLocatorData.keys())):
+            
+            self.jointLocatorData[i]
+            
+            # Find underscore to get name data
+            for 
+
+
+
+
     
     def createJointChain(self, names=['spine'] *args):
         """
