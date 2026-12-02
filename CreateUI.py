@@ -79,14 +79,8 @@ class Modular_AutoRigger(object):
                                         changeCommand = self.setJointRadius  
                                     )
 
-        self.jointRotOrder = 'xyz'
-
-        self.newJointRotOrder = cmds.optionMenu(
-                                        label = 'Joint Rotation Order',
-                                        changeCommand = self.changeJointRotOrder
-                                    )
-
         self.jointOrient = 'z'
+        self.otherJointOrient = 'y'
 
         cmds.text(
                     'Primary Axis is Always X. Choose Y or Z for secondary axis',
@@ -187,7 +181,7 @@ class Modular_AutoRigger(object):
 
     def changeRotationOrder(self, *args):
         '''
-            Apply rotation order to control curve and all created groups.
+            Apply rotation order any selected objects.
     
             item_id is:
                 1 = Inherit
@@ -458,63 +452,92 @@ class Modular_AutoRigger(object):
         
 
     def createJoints(self, *args):
-        names = self.jointLocatorData.keys()
-        positions = self.jointLocatorData.values()
+
+        # Create joint data if it doesn't exist already
+        if not self.jointLocatorData:
+            self.createJointData()
+
+        # Determine joint orientation
+        if self.jointOrient == 'y':
+            orient_order = 'xyz'
+            secondary_axis = 'yup'
+
+        elif self.jointOrient == 'z':
+            orient_order = 'xzy'
+            secondary_axis = 'zup'
+
+        else:
+            cmds.warning("Invalid joint orientation.")
+
+
+        
         jointGroups = self.jointGroupsCreated
         joints = []
-        for name, position in zip(names,positions):
-            cmds.select(clear=True)
-
-            jointName = f'{name}_JTB'
-
-            newJoint = cmds.joint(
-                            position = position,
-                            name = jointName,
-                            radius = self.jointRadius
-                        )
-
-            joints.append(newJoint)
-
-            # If no joint groups were created, move onto next.
-            if not jointGroups:
+        
+        for key, positions in self.jointLocatorData.items():
+    
+            # Only process position entries
+            if not key.endswith('_positions'):
                 continue
-
-            lastName = self.getFirstOrLastString(name, first = False)
-            firstName = self.getFirstOrLastString(name)
-
-            # Continues joint chain if new joint is not a base joint
-            if lastName != 'base':
-                cmds.parent(joints[0], joints[1])
-
-            # spine, arm, and neck have different joint orientations
-
-            oj = ''
-            sao = ''
-
-            if self.jointOrient == 'y':
-                oj = 'xyz'
-            elif self.jointOrient == 'z':
-                oj = 'xzy'
-            else:
-                cmds.warning('Joint orientation not valid and is not changed')
-                return []
-            
-            if firstName == 'spine':
-                sao = 'xdown'
-            elif firstName == 'neck':
-                sao = 'xdown'
-            elif firstName == 'arm':
-                sao = 'yup'
-            else:
-                cmds.warning('Joint orientation not valid and is not changed')
-                return []
-
+    
+            # Retrieve corresponding joint names
+            # Remove '_positions' from name to find names key in dictionary
+            module = key.replace('_positions', '')
+            names = self.jointLocatorData.get(f'{module}_names')
+    
+            # Validate data
+            if names is None or len(names) != len(positions):
+                cmds.warning(f"Invalid joint data for {module}.")
+                continue
+    
+            if len(names) < 2:
+                cmds.warning(f"{module} requires at least two joints.")
+                continue
+    
+            # Create individual joint chain
+            module_joints = []
+    
+            for name, position in zip(names, positions):
+    
+                cmds.select(clear=True)
+    
+                joint = cmds.joint(
+                    name=name,
+                    position=position,
+                    radius=self.jointRadius
+                )
+    
+                module_joints.append(joint)
+    
+            # Establish hierarchy
+            for i in range(1, len(module_joints)):
+    
+                cmds.parent(
+                    module_joints[i],
+                    module_joints[i-1]
+                )
+    
+            # Orient the joint chain
             cmds.joint(
-                joints[0],
-                edit = True,
-                orientJoint=oj,
-                secondaryAxisOrient=sao
+                module_joints[0],
+                edit=True,
+                orientJoint=orient_order,
+                secondaryAxisOrient=secondary_axis,
+                zeroScaleOrient=True,
+                children=True
             )
+
+        for joint in joints:
+            prefix = self.getFirstOrLastString(joint)
+            self.selection = joint
+            temp_rotationOrder = f'{self.jointOrient}'
+            if prefix == 'neck':
+                temp_rotationOrder += ''
+                self.changeRotationOrder()
+
+                
+
+
         
 
 
