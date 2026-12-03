@@ -4,7 +4,7 @@ import maya.cmds as cmds
 
 '''  
     Script:     CreateUI
-    Version:    v03d
+    Version:    v04a
     Author:     Jeremy Baranda
     Website:    baranda3d.com
 
@@ -558,15 +558,15 @@ class Modular_AutoRigger(object):
         neck_grp = createdJointDict.get('neck')
         arm_grp = createdJointDict.get('arm')
 
-        # Connect neck to spine
-        if spine_grp and neck_grp:
-            result = cmds.parent(neck_grp[0], spine_grp[-1])
-            neck_grp[0] = result[0]
-
         # Connect arm to spine
         if spine_grp and arm_grp:
             result = cmds.parent(arm_grp[0], spine_grp[-1])
             arm_grp[0] = result[0]
+
+        # Connect neck to spine
+        if spine_grp and neck_grp:
+            result = cmds.parent(neck_grp[0], spine_grp[-1])
+            neck_grp[0] = result[0]
     
         # Get all joints belonging to the newly created skeleton
         all_created_joints = [spine_grp[0]]
