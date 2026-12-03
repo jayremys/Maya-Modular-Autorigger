@@ -596,13 +596,40 @@ class Modular_AutoRigger(object):
         '''
         # Get selected joints
         selection  = cmds.ls(selection=True)
-
+        # Store current selection in global variable for later use
+        self.global_temp_selection = selection
+        # If reset is True, set displayLocalAxis to 0 for all joints
+        if reset:
+            for joint in selection:
+                cmds.setAttr(joint + '.displayLocalAxis', 0)
+            return []
         # If nothing selected, toggle LRA for all joints in the scene
-        if len(selection) == 0:
+        elif len(selection) == 0:
+            # Get all joints in the scene
             selection = cmds.ls(type='joint')
-            
 
-        for selected in selection:
+        # If only one joint selected, toggle LRA for that joint and its hierarchy
+        elif len(selection) == 1:
+            # Get the hierarchy of the selected joint
+            selection = cmds.select(
+                            selection[0],
+                            hierarchy = True,
+                        )
+        # If multiple joints selected, keep selection as is
+
+        # Toggle LRA for given selection
+        for joint in selection:
+            current_LRA = cmds.getAttr(joint + '.displayLocalAxis')
+            new_LRA = 0 if current_LRA == 1 else 0
+            cmds.setAttr(joint + '.displayLocalAxis', new_LRA)
+        
+        # Leave original selection as current selection
+        cmds.select(self.global_temp_selection, replace=True)
+        # Reset global temp to empty list
+        self.global_temp_selection = []
+                
+
+
 
         selection_hi = cmds.selection(n=selection[0])
         for select in selections:
