@@ -52,8 +52,8 @@ class Modular_AutoRigger(object):
         self.temp_selectedJoints = []
         self.objects = []
         self.attributes = []
-        self.selection = []
-        self.temp_selection = []
+        self.global_selection = []
+        self.global_temp_selection = []
 
         #                           #
         # INITIALIZE JOINTS SECTION #
@@ -146,6 +146,9 @@ class Modular_AutoRigger(object):
                                     changeCommand = self.setControlRadius
                                             
                                 )
+
+        # Create FK Controls Section
+        self.controls_selection = []
         
         self.FKControls = cmds.button(
                             label = 'Create FK Controls',
@@ -232,11 +235,11 @@ class Modular_AutoRigger(object):
             self.rotationOrder = 'inherit'
 
         # Gets currently selected object
-        child = self.selection
+        child = self.global_selection
         
         # Gets parent of child object (last selected object) and matches rotation orders
         if self.rotationOrder == 'inherit':
-            parent = self.temp_selection
+            parent = self.global_temp_selection
             jointRotOrder_index = cmds.getAttr(parent+'.rotateOrder')
             self.rotationOrder = rotation_orders[jointRotOrder_index]
             print(f'Rotation order set to{self.rotationOrder}')
@@ -716,23 +719,22 @@ class Modular_AutoRigger(object):
             last_ctrl = ctrl_curve
 
         # Store created controls and groups
-        self.selection = created_offset_groups
+        self.global_selection = created_offset_groups
 
         # Select controls
         cmds.select(created_ctrls, replace=True)
 
         return created_ctrls
 
-
     def deleteControls(self, *args):
 
-        if not self.selection:
+        if not self.controls_selection:
             cmds.warning("No FK controls to delete.")
             return
 
-        cmds.delete(self.selection)
+        cmds.delete(self.controls_selection)
 
-        self.selection = []
+        self.controls_selection = []
 
         if self.temp_selectedJoints:
             cmds.select(self.temp_selectedJoints, replace=True)
