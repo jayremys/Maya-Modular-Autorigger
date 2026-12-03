@@ -451,7 +451,7 @@ class Modular_AutoRigger(object):
                                 query = True,
                                 value = True
                             )
-                        ).strip().lower()
+                        ).lower()
         if newJointOrient not in ['y', 'z']:
             cmds.warning('New joint orientation not valid. Joint orientation will be set to z.')
             newJointOrient = 'z'
