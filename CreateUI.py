@@ -467,11 +467,11 @@ class Modular_AutoRigger(object):
 
         # Determine joint orientation
         if self.jointOrient == 'y':
-            orient_order = 'xyz'
+            orient_order = 'xzy'
             secondary_axis = 'yup'
 
         elif self.jointOrient == 'z':
-            orient_order = 'xzy'
+            orient_order = 'xyz'
             secondary_axis = 'zup'
 
         else:
@@ -587,6 +587,28 @@ class Modular_AutoRigger(object):
         
         # Select newly created joints
         cmds.select(*all_created_joints, replace=True)
+
+    def toggleLocalRotationAxis(self, reset=False, *args):
+        '''
+            one selected = hierarchy selected
+            nothing selected = toggle all joints
+            need reset option to set all joints to 0
+        '''
+        # Get selected joints
+        selection  = cmds.ls(selection=True)
+
+        # If nothing selected, toggle LRA for all joints in the scene
+        if len(selection) == 0:
+            selection = cmds.ls(type='joint')
+            
+
+        for selected in selection:
+
+        selection_hi = cmds.selection(n=selection[0])
+        for select in selections:
+            cmds.select
+
+        
         
     def createFKControls(self, *args):
 
