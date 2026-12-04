@@ -101,6 +101,16 @@ class Modular_AutoRigger(object):
                             command = self.createJoints
                         )
 
+        self.toggleLRA = cmds.button(
+                            label = 'Toggle Local Rotation Axis',
+                            command = self.toggleLocalRotationAxis
+                        )
+
+        self.resetLRA = cmds.button(
+                            label = 'Reset Local Rotation Axis',
+                            command = self.resetLocalRotationAxis
+                        )
+
         """
         self.createJointChain = cmds.textFieldButtonGrp(
                                     label='Joint Orientation (xyz, xzy, etc)',
@@ -335,7 +345,6 @@ class Modular_AutoRigger(object):
             (0, 110, -1),  # spine_01
             (0, 120, -1.5),  # spine_02
             (0, 130, -1),  # spine_03
-            (0, 140, 0),  # chest
         ]
         
         self.jointLocatorData['spine_names'] = [
@@ -343,7 +352,6 @@ class Modular_AutoRigger(object):
             'spine_02',
             'spine_03',
             'spine_04',
-            'spine_05',
         ]
         self.jointGroupsCreated.append('spine')
 
@@ -594,12 +602,16 @@ class Modular_AutoRigger(object):
             nothing selected = toggle all joints
             need reset option to set all joints to 0
         '''
+        print("toggle LRA was called")
         # Get selected joints
         selection  = cmds.ls(selection=True)
         # Store current selection in global variable for later use
-        self.global_temp_selection = selection
+        # self.global_temp_selection = selection
         # If reset is True, set displayLocalAxis to 0 for all joints
         if reset:
+            # Gets all joints in the scene
+            selection = cmds.ls(type='joint')
+            # Sets all LRA's to 0
             for joint in selection:
                 cmds.setAttr(joint + '.displayLocalAxis', 0)
             return []
@@ -607,35 +619,38 @@ class Modular_AutoRigger(object):
         elif len(selection) == 0:
             # Get all joints in the scene
             selection = cmds.ls(type='joint')
-
+            print("No joints selected")  
         # If only one joint selected, toggle LRA for that joint and its hierarchy
         elif len(selection) == 1:
+            print("selection is 1")
             # Get the hierarchy of the selected joint
-            selection = cmds.select(
-                            selection[0],
-                            hierarchy = True,
+            selection = cmds.listRelatives(
+                            selection,
+                            allDescendents = True,
                         )
         # If multiple joints selected, keep selection as is
 
+        print (selection)
         # Toggle LRA for given selection
         for joint in selection:
             current_LRA = cmds.getAttr(joint + '.displayLocalAxis')
-            new_LRA = 0 if current_LRA == 1 else 0
+            if current_LRA == 1:
+                new_LRA = 0 
+            else: new_LRA = 1
+            print(new_LRA)
             cmds.setAttr(joint + '.displayLocalAxis', new_LRA)
-        
+        '''
         # Leave original selection as current selection
         cmds.select(self.global_temp_selection, replace=True)
         # Reset global temp to empty list
         self.global_temp_selection = []
+        '''
                 
-
-
-
-        selection_hi = cmds.selection(n=selection[0])
-        for select in selections:
-            cmds.select
-
-        
+    def resetLocalRotationAxis(self, *args):
+        '''
+            Calls toggleLocalRotationAxis with reset=True
+        '''
+        self.toggleLocalRotationAxis(reset=True)
         
     def createFKControls(self, *args):
 
